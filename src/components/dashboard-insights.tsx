@@ -17,7 +17,6 @@ type Insights = {
   departments: { id: string; name: string; achieved: number; failed: number; pending: number }[];
   countries: Word[];
   heatmap: { group: string; name: string; counts: number[]; total: number }[];
-  scatter: { planId: string; title: string; score: number; progress: number; agreements: number }[];
 };
 
 const MONTH_NAMES = ["Yan", "Fev", "Mar", "Apr", "May", "Iyn", "Iyl", "Avg", "Sen", "Okt", "Noy", "Dek"];
@@ -516,60 +515,6 @@ function Heatmap({
   );
 }
 
-/* ---------- scatter ---------- */
-
-function Scatter({ dots, bind, go }: { dots: Insights["scatter"]; bind: ReturnType<typeof useTip>["bind"]; go: Go }) {
-  if (dots.length === 0) return <Empty>Hali AI tahlil qilingan safar yo&apos;q</Empty>;
-  const W = 560, H = 260, L = 44, R = 14, T = 12, B = 36;
-  const X = (v: number) => L + (v / 100) * (W - L - R);
-  const Y = (v: number) => T + (1 - v / 100) * (H - T - B);
-  const maxAg = Math.max(1, ...dots.map((d) => d.agreements));
-  return (
-    <div className="p-4">
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-        {[0, 25, 50, 75, 100].map((g) => (
-          <g key={g}>
-            <line x1={L} x2={W - R} y1={Y(g)} y2={Y(g)} className="stroke-border" />
-            <text x={L - 6} y={Y(g) + 4} textAnchor="end" className="fill-muted-foreground text-[11px]">
-              {g}%
-            </text>
-            <text x={X(g)} y={H - 18} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-              {g}
-            </text>
-          </g>
-        ))}
-        <text x={(W + L) / 2} y={H - 2} textAnchor="middle" className="fill-muted-foreground text-[11px]">
-          AI moslik bahosi
-        </text>
-        {dots.map((d) => (
-          <g key={d.planId} role="link" className="cursor-pointer" onClick={() => go(`/plans/${d.planId}`)}>
-            <circle
-              cx={X(d.score)}
-              cy={Y(d.progress)}
-              r={5 + (d.agreements / maxAg) * 9}
-              fill="var(--primary)"
-              fillOpacity={0.55}
-              stroke="var(--card)"
-              strokeWidth={2}
-              {...bind(
-                <>
-                  <b>{d.title}</b>
-                  <br />
-                  AI bahosi: {d.score}
-                  <br />
-                  Kelishuvlar o&apos;rtacha progressi: {d.progress}%
-                  <br />
-                  Kelishuvlar: {d.agreements} ta
-                </>,
-              )}
-            />
-          </g>
-        ))}
-      </svg>
-    </div>
-  );
-}
-
 /* ---------- section ---------- */
 
 export function DashboardInsights() {
@@ -658,14 +603,6 @@ export function DashboardInsights() {
         <Heatmap months={data.months} rows={data.heatmap} bind={bind} go={go} />
       </Card>
 
-      <Card>
-        <CardHeader
-          title="AI baho va kelishuvlar progressi"
-          icon="scatter_plot"
-          description="Har nuqta — bitta safar; kattaligi — kelishuvlar soni. Bosib safarni oching"
-        />
-        <Scatter dots={data.scatter} bind={bind} go={go} />
-      </Card>
       {node}
     </section>
   );

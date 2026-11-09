@@ -9,7 +9,7 @@ export const GET = withUser(async ({ user }) => {
   const planWhere = planVisibilityWhere(user);
   const now = new Date();
 
-  const [statusGroups, items, agreementGroups, overdue, active, pending, latestAnalyses, plansByDept, updates] =
+  const [statusGroups, items, agreementGroups, overdue, pending, latestAnalyses, plansByDept, updates] =
     await Promise.all([
       db.plan.groupBy({ by: ["status"], where: planWhere, _count: true }),
       db.planItem.groupBy({
@@ -19,12 +19,6 @@ export const GET = withUser(async ({ user }) => {
       }),
       db.agreement.groupBy({ by: ["status"], where: { plan: planWhere }, _count: true }),
       db.agreement.count({ where: { plan: planWhere, status: "ACTIVE", deadline: { lt: now } } }),
-      db.agreement.findMany({
-        where: { plan: planWhere, status: "ACTIVE" },
-        orderBy: { deadline: "asc" },
-        take: 8,
-        select: { id: true, title: true, partner: true, deadline: true, progress: true, amount: true, absorbedAmount: true, currency: true },
-      }),
       user.permissions.has("plan:approve")
         ? db.plan.findMany({
             where: { status: "PENDING", creatorId: { not: user.id } },
@@ -105,7 +99,6 @@ export const GET = withUser(async ({ user }) => {
     agreementsByStatus: Object.fromEntries(agreementGroups.map((g) => [g.status, g._count])),
     overdueAgreements: overdue,
     averageScore: scores.length ? Math.round(scores.reduce((s, v) => s + v, 0) / scores.length) : null,
-    activeAgreements: active.map((a) => ({ ...a, amount: decimalToNumber(a.amount), absorbedAmount: Number(a.absorbedAmount) })),
     recentUpdates,
     pendingApprovals: pending,
     departments: [...deptStats.values()]

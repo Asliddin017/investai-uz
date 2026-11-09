@@ -12,7 +12,7 @@ export const GET = withUser(async ({ user }) => {
   const planWhere = planVisibilityWhere(user);
   const months = monthKeys(new Date(), MONTHS);
 
-  const [plans, agreements, updates, analyses] = await Promise.all([
+  const [plans, agreements, updates] = await Promise.all([
     db.plan.findMany({
       where: planWhere,
       select: {
@@ -31,11 +31,9 @@ export const GET = withUser(async ({ user }) => {
     db.agreement.findMany({
       where: { plan: planWhere },
       select: {
-        planId: true,
         partner: true,
         partnerCountry: true,
         status: true,
-        progress: true,
         amount: true,
         currency: true,
         plan: { select: { country: true } },
@@ -51,12 +49,6 @@ export const GET = withUser(async ({ user }) => {
         createdAt: true,
         agreement: { select: { currency: true, plan: { select: { department: { select: { id: true, name: true } } } } } },
       },
-    }),
-    db.aiAnalysis.findMany({
-      where: { plan: planWhere },
-      orderBy: { createdAt: "desc" },
-      distinct: ["planId"],
-      select: { planId: true, score: true },
     }),
   ]);
 
@@ -103,29 +95,6 @@ export const GET = withUser(async ({ user }) => {
   // Agreements per partner country (falls back to the trip's country)
   const countries = countBy(agreements.map((a) => (a.partnerCountry || a.plan.country).trim())).slice(0, 8);
 
-  // AI score vs average agreement progress, one dot per analysed plan
-  const agreementsByPlan = new Map<string, { progress: number[]; count: number }>();
-  for (const a of agreements) {
-    if (a.status === "CANCELLED") continue;
-    const row = agreementsByPlan.get(a.planId) ?? { progress: [], count: 0 };
-    row.progress.push(a.progress);
-    row.count++;
-    agreementsByPlan.set(a.planId, row);
-  }
-  const titleByPlan = new Map(plans.map((p) => [p.id, p.title]));
-  const scatter = analyses
-    .filter((a) => titleByPlan.has(a.planId))
-    .map((a) => {
-      const ag = agreementsByPlan.get(a.planId);
-      return {
-        planId: a.planId,
-        title: titleByPlan.get(a.planId)!,
-        score: a.score,
-        progress: ag ? Math.round(ag.progress.reduce((s, v) => s + v, 0) / ag.count) : 0,
-        agreements: ag?.count ?? 0,
-      };
-    });
-
   return {
     months,
     words,
@@ -141,7 +110,6 @@ export const GET = withUser(async ({ user }) => {
     )
       .map((r) => ({ ...r, name: deptNames.get(r.group) ?? NO_DEPARTMENT }))
       .sort((a, b) => b.total - a.total),
-    scatter,
   };
 });
 

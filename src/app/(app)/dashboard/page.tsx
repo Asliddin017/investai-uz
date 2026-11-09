@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { api, cn, daysUntil, formatDate, formatDateTime } from "@/lib/client";
+import { api, cn, formatDateTime } from "@/lib/client";
 import type { PlanStatus } from "@/lib/types";
 import { useSession } from "@/components/providers";
 import { PLAN_STATUS_OPTIONS } from "@/components/status";
 import { MyTasks } from "@/components/my-tasks";
 import { DashboardInsights } from "@/components/dashboard-insights";
-import { MoneyProgress } from "@/components/money-progress";
 import { compactMoney } from "@/lib/money";
 import { Card, CardHeader, EmptyState, ErrorBox, MSIcon, PageHeader, ProgressBar, Spinner } from "@/components/ui";
 
@@ -18,16 +17,6 @@ type Dashboard = {
   agreementsByStatus: Partial<Record<"ACTIVE" | "COMPLETED" | "CANCELLED", number>>;
   overdueAgreements: number;
   averageScore: number | null;
-  activeAgreements: {
-    id: string;
-    title: string;
-    partner: string;
-    deadline: string;
-    progress: number;
-    amount: number | null;
-    absorbedAmount: number;
-    currency: string | null;
-  }[];
   recentUpdates: {
     id: string;
     agreementId: string;
@@ -184,51 +173,6 @@ export default function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader
-            title="Faol kelishuvlar"
-            icon="handshake"
-            description="Monitoringda — eng shoshilinchi yuqorida"
-            actions={
-              activeAgreements > data.activeAgreements.length ? (
-                <Link href="/agreements" className="text-sm font-medium text-primary hover:underline">
-                  Barchasi ({activeAgreements})
-                </Link>
-              ) : undefined
-            }
-          />
-          {data.activeAgreements.length === 0 ? (
-            <div className="p-5 text-sm text-muted-foreground">Monitoringda kelishuv yo&apos;q.</div>
-          ) : (
-            <ul className="divide-y">
-              {data.activeAgreements.map((a) => {
-                const left = daysUntil(a.deadline);
-                return (
-                  <li key={a.id} className="px-5 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <Link href={`/agreements/${a.id}`} className="text-sm font-medium hover:underline">
-                        {a.title}
-                      </Link>
-                      <span
-                        className={cn(
-                          "shrink-0 text-xs",
-                          left < 0 ? "font-medium text-destructive" : left <= 30 ? "text-amber-700" : "text-muted-foreground",
-                        )}
-                      >
-                        {left < 0 ? `${-left} kun o'tdi` : `${left} kun qoldi`}
-                      </span>
-                    </div>
-                    <MoneyProgress a={a} />
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {a.partner} · {formatDate(a.deadline)}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader
             title="Oxirgi monitoring yozuvlari"
             icon="monitoring"
             description="Kelishuvlar bo'yicha bajarilgan ishlar"
@@ -274,39 +218,39 @@ export default function DashboardPage() {
             </ul>
           )}
         </Card>
-      </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Safarlar holati bo'yicha" icon="stacked_bar_chart" />
-          <div className="space-y-2.5 p-5">
-            {PLAN_STATUS_OPTIONS.map((s) => {
-              const v = data.plansByStatus[s.value] ?? 0;
-              return (
-                <div key={s.value} className="grid grid-cols-[140px_1fr_32px] items-center gap-3 text-sm" title={`${s.label}: ${v}`}>
-                  <span className="text-muted-foreground">{s.label}</span>
-                  <div className="h-2.5 rounded-full bg-muted">
-                    {v > 0 && (
-                      <div className="h-full rounded-full bg-primary" style={{ width: `${(v / maxStatus) * 100}%` }} />
-                    )}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Safarlar holati bo'yicha" icon="stacked_bar_chart" />
+            <div className="space-y-2.5 p-5">
+              {PLAN_STATUS_OPTIONS.map((s) => {
+                const v = data.plansByStatus[s.value] ?? 0;
+                return (
+                  <div key={s.value} className="grid grid-cols-[140px_1fr_32px] items-center gap-3 text-sm" title={`${s.label}: ${v}`}>
+                    <span className="text-muted-foreground">{s.label}</span>
+                    <div className="h-2.5 rounded-full bg-muted">
+                      {v > 0 && (
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${(v / maxStatus) * 100}%` }} />
+                      )}
+                    </div>
+                    <span className="text-right font-medium tabular-nums">{v}</span>
                   </div>
-                  <span className="text-right font-medium tabular-nums">{v}</span>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
+                );
+              })}
+            </div>
+          </Card>
 
-        <Card>
-          <CardHeader title="Rejalar natijasi" icon="rule" description="Tasdiqlangan safarlarning barcha rejalari" />
-          <div className="p-5">
-            <ResultsBar
-              achieved={data.itemsByResult.ACHIEVED ?? 0}
-              failed={data.itemsByResult.NOT_ACHIEVED ?? 0}
-              pending={data.itemsByResult.PENDING ?? 0}
-            />
-          </div>
-        </Card>
+          <Card>
+            <CardHeader title="Rejalar natijasi" icon="rule" description="Tasdiqlangan safarlarning barcha rejalari" />
+            <div className="p-5">
+              <ResultsBar
+                achieved={data.itemsByResult.ACHIEVED ?? 0}
+                failed={data.itemsByResult.NOT_ACHIEVED ?? 0}
+                pending={data.itemsByResult.PENDING ?? 0}
+              />
+            </div>
+          </Card>
+        </div>
       </div>
 
       <Card>
