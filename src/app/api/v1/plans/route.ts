@@ -5,6 +5,15 @@ import { planVisibilityWhere } from "@/lib/plans";
 import { planInput } from "@/lib/schemas";
 import { PLAN_STATUS_LABELS } from "@/lib/labels";
 import { audit } from "@/lib/audit";
+import { searchVariants } from "@/lib/insights";
+
+/** Dashboard funnel stages: plans that have reached the stage, whatever their status now. */
+const STAGE_FILTERS: Record<string, Prisma.PlanWhereInput> = {
+  submitted: { submittedAt: { not: null } },
+  approved: { approvedAt: { not: null } },
+  reported: { reportedAt: { not: null } },
+  completed: { completedAt: { not: null } },
+};
 
 export const GET = withUser(async ({ req, user }) => {
   requirePermission(user, "nav:plans");
@@ -12,17 +21,22 @@ export const GET = withUser(async ({ req, user }) => {
   const status = url.searchParams.get("status");
   const q = url.searchParams.get("q")?.trim();
   const mine = url.searchParams.get("mine") === "1";
+  const department = url.searchParams.get("department");
+  const stage = url.searchParams.get("stage");
 
   const filters: Prisma.PlanWhereInput[] = [planVisibilityWhere(user)];
   if (status && status in PLAN_STATUS_LABELS) filters.push({ status: status as PlanStatus });
   if (mine) filters.push({ creatorId: user.id });
+  if (department) filters.push({ departmentId: department === "none" ? null : department });
+  if (stage && STAGE_FILTERS[stage]) filters.push(STAGE_FILTERS[stage]);
   if (q) {
     filters.push({
-      OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { country: { contains: q, mode: "insensitive" } },
-        { goal: { contains: q, mode: "insensitive" } },
-      ],
+      OR: searchVariants(q).flatMap((v) => [
+        { title: { contains: v, mode: "insensitive" as const } },
+        { country: { contains: v, mode: "insensitive" as const } },
+        { goal: { contains: v, mode: "insensitive" as const } },
+        { items: { some: { title: { contains: v, mode: "insensitive" as const } } } },
+      ]),
     });
   }
 

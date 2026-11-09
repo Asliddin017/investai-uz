@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRememberedState } from "@/components/remembered-state";
+import { ExtraFilterChip, extraFromParams, useUrlFilters, type ExtraFilter } from "@/components/url-filters";
 import { useQuery } from "@tanstack/react-query";
 import { api, formatDate } from "@/lib/client";
 import type { PlanListItem } from "@/lib/types";
@@ -16,14 +17,24 @@ export default function PlansPage() {
   const [status, setStatus] = useRememberedState("plans:status", "");
   const [q, setQ] = useRememberedState("plans:q", "");
   const [mine, setMine] = useRememberedState("plans:mine", false);
+  const [extra, setExtra] = useRememberedState<ExtraFilter | null>("plans:extra", null);
+
+  // Opened from a dashboard chart: show exactly what that chart counted.
+  useUrlFilters((p) => {
+    setStatus(p.get("status") ?? "");
+    setQ(p.get("q") ?? "");
+    setMine(false);
+    setExtra(extraFromParams(p, { department: "Tashkilot", stage: "Bosqich" }));
+  });
 
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (q.trim()) params.set("q", q.trim());
   if (mine) params.set("mine", "1");
+  if (extra) params.set(extra.kind, extra.value);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["plans", status, q.trim(), mine],
+    queryKey: ["plans", status, q.trim(), mine, extra?.kind, extra?.value],
     queryFn: () => api<PlanListItem[]>(`/plans?${params}`),
   });
 
@@ -62,6 +73,7 @@ export default function PlansPage() {
             </option>
           ))}
         </Select>
+        {extra && <ExtraFilterChip filter={extra} onClear={() => setExtra(null)} />}
         {can("plan:create") && seesOthers && (
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} className="h-4 w-4" />

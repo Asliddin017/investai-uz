@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRememberedState } from "@/components/remembered-state";
+import { ExtraFilterChip, extraFromParams, useUrlFilters, type ExtraFilter } from "@/components/url-filters";
 import { useQuery } from "@tanstack/react-query";
 import { api, cn, daysUntil, formatDate, formatMoney } from "@/lib/client";
 import type { AgreementListItem } from "@/lib/types";
@@ -20,12 +21,21 @@ const FILTERS = [
 export default function AgreementsPage() {
   const [status, setStatus] = useRememberedState("agreements:status", "ACTIVE");
   const [q, setQ] = useRememberedState("agreements:q", "");
+  const [extra, setExtra] = useRememberedState<ExtraFilter | null>("agreements:extra", null);
+
+  // Opened from a dashboard chart: show exactly what that chart counted.
+  useUrlFilters((p) => {
+    setStatus(p.get("status") ?? "");
+    setQ(p.get("q") ?? "");
+    setExtra(extraFromParams(p, { department: "Tashkilot", country: "Davlat" }));
+  });
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (q.trim()) params.set("q", q.trim());
+  if (extra) params.set(extra.kind, extra.value);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["agreements", status, q.trim()],
+    queryKey: ["agreements", status, q.trim(), extra?.kind, extra?.value],
     queryFn: () => api<AgreementListItem[]>(`/agreements?${params}`),
   });
 
@@ -55,6 +65,7 @@ export default function AgreementsPage() {
             </option>
           ))}
         </Select>
+        {extra && <ExtraFilterChip filter={extra} onClear={() => setExtra(null)} />}
       </div>
 
       {isLoading ? (

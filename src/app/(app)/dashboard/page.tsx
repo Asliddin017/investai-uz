@@ -7,6 +7,7 @@ import type { PlanStatus } from "@/lib/types";
 import { useSession } from "@/components/providers";
 import { PLAN_STATUS_OPTIONS } from "@/components/status";
 import { MyTasks } from "@/components/my-tasks";
+import { DashboardInsights } from "@/components/dashboard-insights";
 import { MoneyProgress } from "@/components/money-progress";
 import { compactMoney } from "@/lib/money";
 import { Card, CardHeader, EmptyState, ErrorBox, MSIcon, PageHeader, ProgressBar, Spinner } from "@/components/ui";
@@ -352,6 +353,8 @@ export default function DashboardPage() {
           </div>
         )}
       </Card>
+
+      <DashboardInsights />
     </div>
   );
 }
